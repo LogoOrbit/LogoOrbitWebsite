@@ -1,6 +1,5 @@
 import '../styles/globals.css'
 import { CartProvider } from '../lib/cart'
-import OfferPopupGate from '../components/OfferPopupGate'
 import LiveChat from '../components/LiveChat'
 
 /**
@@ -14,7 +13,6 @@ function MyApp({ Component, pageProps }) {
   return (
     <CartProvider>
       <Component {...pageProps} />
-      <OfferPopupGate />
       <LiveChat />
     </CartProvider>
   )
