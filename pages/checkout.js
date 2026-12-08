@@ -224,6 +224,7 @@ export default function CheckoutPage() {
         orderNumber: data.orderNumber,
         total: Number.isFinite(data.total) ? data.total : totals.total,
         emailed: data.emailed !== false,
+        received: data.received ?? data.emailed !== false,
         receiptSent: data.receiptSent !== false,
         pricesUpdated: Boolean(data.pricesUpdated),
         email: clean.email,
@@ -346,7 +347,7 @@ export default function CheckoutPage() {
                 </p>
               )}
 
-              {placed.emailed ? (
+              {placed.received ? (
                 <p className="mt-4 text-[14px] leading-relaxed text-ink-500">
                   {placed.receiptSent ? (
                     <>

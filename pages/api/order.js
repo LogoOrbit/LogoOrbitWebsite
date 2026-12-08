@@ -15,6 +15,9 @@
  * the response says whether the email actually went out so the confirmation
  * screen can ask the customer to send it on WhatsApp as well.
  *
+ * Every order is also saved in the CRM's Website orders page (lib/crmOrders),
+ * so it is on record even when email fails.
+ *
  * Configure RESEND_API_KEY and CONTACT_FROM_EMAIL in the deployment
  * environment. ORDER_TO_EMAIL overrides the recipient list.
  */
@@ -25,6 +28,7 @@ import { clientIp, isRateLimited } from '../../lib/ratelimit'
 import { salesTax } from '../../lib/money'
 import { site, whatsapp } from '../../lib/site'
 import { listPrice } from '../../lib/priceIndex'
+import { saveOrderToCrm } from '../../lib/crmOrders'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -369,6 +373,23 @@ export default async function handler(req, res) {
     }
   }
 
+  // Saved in the CRM (Website orders) before any email, so the order is on
+  // record even when the mail provider is down or over quota.
+  const crmOrder = {
+    orderNumber,
+    name: order.name,
+    email: order.email,
+    phone: order.phone || null,
+    company: order.company || null,
+    message: order.message || null,
+    items: lines.map((l) => ({ name: l.name, kind: l.kind, qty: l.qty, price: l.price, from: l.from })),
+    subtotal,
+    tax,
+    total,
+    placedAt: order.receivedAt,
+  }
+  const saved = await saveOrderToCrm(crmOrder)
+
   // The order number is already issued and the order is already in the log, so
   // a mail failure downgrades the confirmation rather than losing the order.
   let emailed = false
@@ -405,8 +426,14 @@ export default async function handler(req, res) {
     }
   }
 
+  // Record in the CRM whether the emails actually went out.
+  if (saved) await saveOrderToCrm({ ...crmOrder, emailed, receiptSent })
+
   const reply = {
     ok: true,
+    // Our team has the order if either the CRM stored it or the desk email went out.
+    received: saved || emailed,
+    saved,
     orderNumber,
     total,
     subtotal,
